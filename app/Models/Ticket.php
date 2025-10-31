@@ -16,6 +16,7 @@ class Ticket extends Model
         'description',
         'status',
         'priority',
+        'assigned_to',
     ];
     protected $casts = [
         'status' => TicketStatus::class,
