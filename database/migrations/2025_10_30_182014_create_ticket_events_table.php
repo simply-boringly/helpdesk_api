@@ -13,12 +13,11 @@ return new class extends Migration
     {
         Schema::create('ticket_events', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('ticket_id')->constrained('tickets');
-            $table->foreignId('user_id')->constrained('users');
-            $table->string('type',50);
-            $table->text('description');
+            $table->foreignId('ticket_id')->constrained('tickets')->onDelete('cascade');
+            $table->foreignId('author_id')->constrained('users')->onDelete('cascade');
+            $table->string('type', 50);
+            $table->json('payload')->nullable();
             $table->timestamps();
-
         });
     }
 

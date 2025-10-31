@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
+use App\Models\TicketEvent;
 use Illuminate\Http\Request;
 
 
@@ -12,17 +13,29 @@ class TicketController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'subject' => 'required|string',
-            'body' => 'required|string',
+            'title' => 'required|string',
+            'description' => 'required|string',
             'priority' => 'required|in:low,medium,high',
         ]);
 
         $ticket = Ticket::create([
             'user_id' => auth()->id(),
-            'title' => $data['subject'],
-            'description' => $data['body'],
+            'title' => $data['title'],
+            'description' => $data['description'],
             'priority' => $data['priority'],
             'status' => 'open',
+        ]);
+
+
+        TicketEvent::create([
+            'ticket_id' => $ticket->id,
+            'author_id' => auth()->id(),
+            'type' => 'created',
+            'payload' => [
+                'title' => $ticket->title,
+                'priority' => $ticket->priority,
+                'author_id' => $ticket->user_id,
+            ],
         ]);
 
         return response()->json($ticket, 201);
@@ -59,6 +72,10 @@ class TicketController extends Controller
         if (auth()->user()->role === 'user' && $ticket->user_id !== auth()->id()) {
             return response()->json(['error' => 'Forbidden'], 403);
         }
+        $ticket = Ticket::with(['events' => function ($q) {
+            $q->orderByDesc('created_at');
+        }])->findOrFail($id);
+
         return response()->json($ticket);
     }
 }

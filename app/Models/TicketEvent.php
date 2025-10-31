@@ -10,9 +10,13 @@ class TicketEvent extends Model
 {
     protected $fillable = [
         'ticket_id',
-        'user_id',
+        'author_id',
         'type',
-        'description',
+        'payload',
+    ];
+
+    protected $casts = [
+        'payload' => 'array',
     ];
 
     public function user(): BelongsTo
