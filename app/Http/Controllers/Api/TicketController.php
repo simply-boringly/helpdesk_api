@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
-use App\Models\TicketEvent;
 use App\Services\TicketService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 
-class TicketController extends Controller
+class  TicketController extends Controller
 {
     public function __construct(private TicketService $ticketService){}
     public function store(Request $request): JsonResponse
@@ -47,21 +47,29 @@ class TicketController extends Controller
         if (auth()->user()->role === 'user') {
             $query->where('user_id', auth()->id());
         }
-        return response()->json($query->paginate(10));
+        $page = $request->query('page', 1);
+        $filtersHash = md5(json_encode($request->query(['status', 'priority', 'assigned'])));
+        $scope = auth()->user()->role === 'user' ? 'user:'.auth()->id() : 'all';
+        $cacheKey= "tickets:list:$scope:$filtersHash:$page";
+        $tickets = Cache::remember($cacheKey,60, function () use ($query) {
+            return $query->paginate(10);
+        });
+        return response()->json($tickets, 200);
     }
 
     public function show($id): JsonResponse
     {
-        $ticket = Ticket::findOrFail($id);
+        $cacheKey = "ticket:$id";
+        $ticket = Cache::remember($cacheKey, 60, function () use ($id) {
+            return Ticket::with(['events' => fn($q) => $q->orderByDesc('created_at')])->findOrFail($id);
+        });
 
         if (auth()->user()->role === 'user' && $ticket->user_id !== auth()->id()) {
             return response()->json(['error' => 'Forbidden'], 403);
         }
-        $ticket = Ticket::with(['events' => function ($q) {
-            $q->orderByDesc('created_at');
-        }])->findOrFail($id);
 
         return response()->json($ticket);
+
     }
 
     public function assign(Request $request, $id): JsonResponse
@@ -72,6 +80,8 @@ class TicketController extends Controller
             'agent_id' => 'nullable|exists:users,id',
         ]);
         $ticket = $this->ticketService->assign($ticket, $data['agent_id'] ?? auth()->id(), auth()->id());
+        Cache::forget("ticket:{$ticket->id}");
+        Cache::increment('tickets_version');
         return response()->json($ticket);
 
     }
@@ -84,6 +94,8 @@ class TicketController extends Controller
             'status' => 'required|in:open,in_progress,resolved,closed'
         ]);
         $ticket = $this->ticketService->changeStatus($ticket, $data['status'], auth()->id());
+        Cache::forget("ticket:{$ticket->id}");
+        Cache::increment('tickets_version');
         return response()->json($ticket);
     }
 
@@ -110,7 +122,8 @@ class TicketController extends Controller
         $this->ticketService->comment($ticket, $data['text'], auth()->id());
 
         $ticket = $ticket->fresh()->load(['events' => fn($q) => $q->orderByDesc('created_at')]);
-
+        Cache::forget("ticket:{$ticket->id}");
+        Cache::increment('tickets_version');
         return response()->json($ticket);
 
 
