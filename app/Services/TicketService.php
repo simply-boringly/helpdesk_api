@@ -31,6 +31,7 @@ class TicketService
                 ],
             ]);
             SendTicketEmailJob::dispatch($ticket->id, 'created');
+
             return $ticket;
         });
     }
@@ -50,6 +51,7 @@ class TicketService
                 ],
             ]);
             SendTicketEmailJob::dispatch($ticket->id, 'assigned');
+
             return $ticket;
         });
     }
@@ -70,6 +72,7 @@ class TicketService
                 ],
             ]);
             SendTicketEmailJob::dispatch($ticket->id, 'status_changed');
+
             return $ticket;
         });
     }
@@ -77,6 +80,7 @@ class TicketService
     public function comment(Ticket $ticket, string $text, int $authorId)
     {
         SendTicketEmailJob::dispatch($ticket->id, 'comment');
+
         return TicketEvent::create([
             'ticket_id' => $ticket->id,
             'author_id' => $authorId,

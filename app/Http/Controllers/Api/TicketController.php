@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\TicketResource;
 use App\Models\Ticket;
 use App\Services\TicketService;
 use Illuminate\Http\JsonResponse;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Cache;
 
 class TicketController extends Controller
 {
-    public function __construct(private TicketService $ticketService){}
+    public function __construct(private TicketService $ticketService) {}
 
     public function store(Request $request): JsonResponse
     {
@@ -23,10 +24,13 @@ class TicketController extends Controller
 
         $ticket = $this->ticketService->create($data, auth()->id());
 
-        return response()->json($ticket, 201);
+        return (new TicketResource($ticket))
+            ->response()
+            ->setStatusCode(201);
     }
 
-    public function index(Request $request): JsonResponse
+
+    public function index(Request $request)
     {
         $query = Ticket::query();
 
@@ -50,71 +54,72 @@ class TicketController extends Controller
             $query->where('user_id', auth()->id());
         }
 
-        // ❗ Верни простую пагинацию без кэша, чтобы всё заработало
         $tickets = $query->paginate(10);
 
-        return response()->json($tickets);
+        return TicketResource::collection($tickets);
     }
-
-
 
 
     public function show($id): JsonResponse
     {
         $cacheKey = "ticket:$id";
+
         $ticket = Cache::remember($cacheKey, 60, function () use ($id) {
-            return Ticket::with(['events' => fn($q) => $q->orderByDesc('created_at')])->findOrFail($id);
+            return Ticket::with(['events' => fn($q) => $q->orderByDesc('created_at')])
+                ->findOrFail($id);
         });
 
         if (auth()->user()->role === 'user' && $ticket->user_id !== auth()->id()) {
-            return response()->json(['error' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Forbidden'], 403);
         }
 
-        return response()->json($ticket);
-
+        return (new TicketResource($ticket))->response();
     }
+
 
     public function assign(Request $request, $id): JsonResponse
     {
-        $ticket = Ticket::findOrFail($id);
         $this->authorizeRole(['admin', 'agent']);
+
+        $ticket = Ticket::findOrFail($id);
         $data = $request->validate([
             'agent_id' => 'nullable|exists:users,id',
         ]);
+
         $ticket = $this->ticketService->assign($ticket, $data['agent_id'] ?? auth()->id(), auth()->id());
+
         Cache::forget("ticket:{$ticket->id}");
         Cache::increment('tickets_version');
-        return response()->json($ticket);
 
+        return (new TicketResource($ticket))->response();
     }
+
 
     public function changeStatus(Request $request, $id): JsonResponse
     {
-        $ticket = Ticket::findOrFail($id);
         $this->authorizeRole(['admin', 'agent']);
+
+        $ticket = Ticket::findOrFail($id);
         $data = $request->validate([
-            'status' => 'required|in:open,in_progress,resolved,closed'
+            'status' => 'required|in:open,in_progress,resolved,closed',
         ]);
+
         $ticket = $this->ticketService->changeStatus($ticket, $data['status'], auth()->id());
+
         Cache::forget("ticket:{$ticket->id}");
         Cache::increment('tickets_version');
-        return response()->json($ticket);
+
+        return (new TicketResource($ticket))->response();
     }
 
-    private function authorizeRole(array $roles): void
-    {
-        if (!in_array(auth()->user()->role, $roles)) {
-            abort(403, 'Forbidden');
-        }
-    }
 
     public function comment(Request $request, $id): JsonResponse
     {
         $ticket = Ticket::findOrFail($id);
 
-        if (!in_array(auth()->user()->role, ['admin', 'agent'])
+        if (! in_array(auth()->user()->role, ['admin', 'agent'])
             && $ticket->user_id !== auth()->id()) {
-            return response()->json(['error' => 'Forbidden'], 403);
+            return response()->json(['message' => 'Forbidden'], 403);
         }
 
         $data = $request->validate([
@@ -124,9 +129,18 @@ class TicketController extends Controller
         $this->ticketService->comment($ticket, $data['text'], auth()->id());
 
         $ticket = $ticket->fresh()->load(['events' => fn($q) => $q->orderByDesc('created_at')]);
+
         Cache::forget("ticket:{$ticket->id}");
         Cache::increment('tickets_version');
-        return response()->json($ticket);
 
+        return (new TicketResource($ticket))->response();
+    }
+
+
+    private function authorizeRole(array $roles): void
+    {
+        if (! in_array(auth()->user()->role, $roles, true)) {
+            abort(403, 'Forbidden');
+        }
     }
 }

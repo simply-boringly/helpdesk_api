@@ -6,8 +6,8 @@ use App\Jobs\SendTicketEmailJob;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class TicketTest extends TestCase
@@ -15,7 +15,9 @@ class TicketTest extends TestCase
     use RefreshDatabase;
 
     protected User $admin;
+
     protected User $agent;
+
     protected User $user;
 
     protected function setUp(): void
@@ -24,7 +26,7 @@ class TicketTest extends TestCase
 
         $this->admin = User::factory()->create(['role' => 'admin']);
         $this->agent = User::factory()->create(['role' => 'agent']);
-        $this->user  = User::factory()->create(['role' => 'user']);
+        $this->user = User::factory()->create(['role' => 'user']);
     }
 
     /** @test */
@@ -78,7 +80,7 @@ class TicketTest extends TestCase
             'type' => 'created',
         ]);
 
-        Queue::assertPushed(SendTicketEmailJob::class, fn($job) => $job->ticketId === $ticket->id && $job->eventType === 'created');
+        Queue::assertPushed(SendTicketEmailJob::class, fn ($job) => $job->ticketId === $ticket->id && $job->eventType === 'created');
     }
 
     /** @test */
@@ -91,12 +93,12 @@ class TicketTest extends TestCase
         $res = $this->postJson("/api/tickets/{$ticket->id}/assign", ['agent_id' => $this->agent->id]);
         $res->assertStatus(200);
         $this->assertDatabaseHas('ticket_events', ['ticket_id' => $ticket->id, 'type' => 'assigned']);
-        Queue::assertPushed(SendTicketEmailJob::class, fn($job) => $job->eventType === 'assigned');
+        Queue::assertPushed(SendTicketEmailJob::class, fn ($job) => $job->eventType === 'assigned');
 
         $res = $this->postJson("/api/tickets/{$ticket->id}/status", ['status' => 'in_progress']);
         $res->assertStatus(200);
         $this->assertDatabaseHas('ticket_events', ['ticket_id' => $ticket->id, 'type' => 'status_changed']);
-        Queue::assertPushed(SendTicketEmailJob::class, fn($job) => $job->eventType === 'status_changed');
+        Queue::assertPushed(SendTicketEmailJob::class, fn ($job) => $job->eventType === 'status_changed');
     }
 
     /** @test */
@@ -114,7 +116,7 @@ class TicketTest extends TestCase
             'type' => 'comment',
         ]);
 
-        Queue::assertPushed(SendTicketEmailJob::class, fn($job) => $job->ticketId === $ticket->id && $job->eventType === 'comment');
+        Queue::assertPushed(SendTicketEmailJob::class, fn ($job) => $job->ticketId === $ticket->id && $job->eventType === 'comment');
     }
 
     /** @test */
@@ -124,7 +126,7 @@ class TicketTest extends TestCase
 
         // агент не должен видеть чужой тикет через прямой URL
         $this->actingAs($this->agent, 'api');
-        $res = $this->getJson("/api/tickets/9999");
+        $res = $this->getJson('/api/tickets/9999');
         $res->assertStatus(404);
 
         // пользователь видит свой тикет

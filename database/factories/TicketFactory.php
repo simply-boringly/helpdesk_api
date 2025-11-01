@@ -2,7 +2,6 @@
 
 namespace Database\Factories;
 
-use App\Enums\TicketPriority;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;

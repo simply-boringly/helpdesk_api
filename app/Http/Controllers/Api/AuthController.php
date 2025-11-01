@@ -24,15 +24,16 @@ class AuthController extends Controller
 
         $token = auth('api')->login($user);
 
-        return response()->json(['user' => $user, 'token' => $token],201);
+        return response()->json(['user' => $user, 'token' => $token], 201);
     }
 
     public function login()
     {
         $credentials = request()->only('email', 'password');
-        if (!$token = auth('api')->attempt($credentials)) {
+        if (! $token = auth('api')->attempt($credentials)) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
+
         return response()->json([
             'token' => $token,
         ]);
@@ -41,6 +42,7 @@ class AuthController extends Controller
     public function logout()
     {
         auth('api')->logout();
+
         return response()->json(['message' => 'Successfully logged out']);
     }
 

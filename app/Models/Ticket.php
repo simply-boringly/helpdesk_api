@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Ticket extends Model
 {
     use HasFactory;
+
     protected $fillable = [
         'user_id',
         'title',
@@ -20,6 +21,7 @@ class Ticket extends Model
         'priority',
         'assigned_to',
     ];
+
     protected $casts = [
         'status' => TicketStatus::class,
         'priority' => TicketPriority::class,

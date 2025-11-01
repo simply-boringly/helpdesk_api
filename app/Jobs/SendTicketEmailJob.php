@@ -11,6 +11,7 @@ class SendTicketEmailJob implements ShouldQueue
     use Queueable;
 
     public int $ticketId;
+
     public string $eventType;
 
     public function __construct(int $ticketId, string $eventType)
