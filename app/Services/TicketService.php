@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\SendTicketEmailJob;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,7 @@ class TicketService
                     'author_id' => $userId,
                 ],
             ]);
-
+            SendTicketEmailJob::dispatch($ticket->id, 'created');
             return $ticket;
         });
     }
@@ -48,7 +49,7 @@ class TicketService
                     'assigned_by' => $authorId,
                 ],
             ]);
-
+            SendTicketEmailJob::dispatch($ticket->id, 'assigned');
             return $ticket;
         });
     }
@@ -68,13 +69,14 @@ class TicketService
                     'new_status' => $status,
                 ],
             ]);
-
+            SendTicketEmailJob::dispatch($ticket->id, 'status_changed');
             return $ticket;
         });
     }
 
     public function comment(Ticket $ticket, string $text, int $authorId)
     {
+        SendTicketEmailJob::dispatch($ticket->id, 'comment');
         return TicketEvent::create([
             'ticket_id' => $ticket->id,
             'author_id' => $authorId,
