@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 
 class TicketController extends Controller
 {
-    public function store(Request $request) : JsonResponse
+    public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
             'title' => 'required|string',
@@ -42,7 +42,7 @@ class TicketController extends Controller
         return response()->json($ticket, 201);
     }
 
-    public function index(Request $request) : JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $query = Ticket::query();
         if ($status = $request->query('status')) {
@@ -66,7 +66,7 @@ class TicketController extends Controller
         return response()->json($query->paginate(10));
     }
 
-    public function show($id) : JsonResponse
+    public function show($id): JsonResponse
     {
         $ticket = Ticket::findOrFail($id);
 
@@ -80,7 +80,7 @@ class TicketController extends Controller
         return response()->json($ticket);
     }
 
-    public function assign(Request $request, $id) : JsonResponse
+    public function assign(Request $request, $id): JsonResponse
     {
         $ticket = Ticket::findOrFail($id);
         $this->authorizeRole(['admin', 'agent']);
@@ -101,7 +101,7 @@ class TicketController extends Controller
         return response()->json($ticket);
     }
 
-    public function changeStatus(Request $request, $id): JsonResponse
+    public function status(Request $request, $id): JsonResponse
     {
         $ticket = Ticket::findOrFail($id);
         $this->authorizeRole(['admin', 'agent']);
@@ -125,6 +125,7 @@ class TicketController extends Controller
         ]);
         return response()->json($ticket);
     }
+
     private function authorizeRole(array $roles): void
     {
         if (!in_array(auth()->user()->role, $roles)) {
@@ -132,4 +133,28 @@ class TicketController extends Controller
         }
     }
 
+    public function comment(Request $request, $id): JsonResponse
+    {
+        $ticket = Ticket::findOrFail($id);
+
+        if (!in_array(auth()->user()->role, ['admin', 'agent'])
+            && $ticket->user_id !== auth()->id()) {
+            return response()->json(['error' => 'Forbidden'], 403);
+        }
+        $data = $request->validate([
+            'text' => 'required|string',
+        ]);
+
+        $event = TicketEvent::create([
+            'ticket_id' => $ticket->id,
+            'author_id' => auth()->id(),
+            'type' => 'comment',
+            'payload' => [
+                'text' => $data['text'],
+                'author_id' => auth()->id(),
+            ],
+        ]);
+        $ticket->load(['events' => fn($q) => $q->orderByDesc('created_at')]);
+        return response()->json($ticket);
+    }
 }
