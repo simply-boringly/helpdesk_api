@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
+use App\Services\TicketService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 
 class TicketController extends Controller
 {
+    public function __construct(private TicketService $ticketService){}
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -19,25 +21,7 @@ class TicketController extends Controller
             'priority' => 'required|in:low,medium,high',
         ]);
 
-        $ticket = Ticket::create([
-            'user_id' => auth()->id(),
-            'title' => $data['title'],
-            'description' => $data['description'],
-            'priority' => $data['priority'],
-            'status' => 'open',
-        ]);
-
-
-        TicketEvent::create([
-            'ticket_id' => $ticket->id,
-            'author_id' => auth()->id(),
-            'type' => 'created',
-            'payload' => [
-                'title' => $ticket->title,
-                'priority' => $ticket->priority,
-                'author_id' => $ticket->user_id,
-            ],
-        ]);
+        $ticket = $this->ticketService->create($data, auth()->id());
 
         return response()->json($ticket, 201);
     }
@@ -84,45 +68,22 @@ class TicketController extends Controller
     {
         $ticket = Ticket::findOrFail($id);
         $this->authorizeRole(['admin', 'agent']);
-
-        $agentId = $request->input('agent_id', auth()->id());
-        $ticket->assigned_to = $agentId;
-        $ticket->save();
-
-        TicketEvent::create([
-            'ticket_id' => $ticket->id,
-            'author_id' => auth()->id(),
-            'type' => 'assigned',
-            'payload' => [
-                'assigned_agent_id' => $agentId,
-                'assigned_by' => auth()->id(),
-            ],
+        $data = $request->validate([
+            'agent_id' => 'nullable|exists:users,id',
         ]);
+        $ticket = $this->ticketService->assign($ticket, $data['agent_id'] ?? auth()->id(), auth()->id());
         return response()->json($ticket);
+
     }
 
-    public function status(Request $request, $id): JsonResponse
+    public function changeStatus(Request $request, $id): JsonResponse
     {
         $ticket = Ticket::findOrFail($id);
         $this->authorizeRole(['admin', 'agent']);
-
         $data = $request->validate([
             'status' => 'required|in:open,in_progress,resolved,closed'
         ]);
-        $oldStatus = $ticket->status;
-        $ticket->status = $data['status'];
-        $ticket->save();
-
-
-        TicketEvent::create([
-            'ticket_id' => $ticket->id,
-            'author_id' => auth()->id(),
-            'type' => 'status_changed',
-            'payload' => [
-                'old_status' => $oldStatus,
-                'new_status' => $ticket->status,
-            ],
-        ]);
+        $ticket = $this->ticketService->changeStatus($ticket, $data['status'], auth()->id());
         return response()->json($ticket);
     }
 
@@ -141,20 +102,17 @@ class TicketController extends Controller
             && $ticket->user_id !== auth()->id()) {
             return response()->json(['error' => 'Forbidden'], 403);
         }
+
         $data = $request->validate([
             'text' => 'required|string',
         ]);
 
-        $event = TicketEvent::create([
-            'ticket_id' => $ticket->id,
-            'author_id' => auth()->id(),
-            'type' => 'comment',
-            'payload' => [
-                'text' => $data['text'],
-                'author_id' => auth()->id(),
-            ],
-        ]);
-        $ticket->load(['events' => fn($q) => $q->orderByDesc('created_at')]);
+        $this->ticketService->comment($ticket, $data['text'], auth()->id());
+
+        $ticket = $ticket->fresh()->load(['events' => fn($q) => $q->orderByDesc('created_at')]);
+
         return response()->json($ticket);
+
+
     }
 }

@@ -28,6 +28,6 @@ Route::middleware('auth:api')->group(function () {
 
 Route::middleware('auth:api')->group(function () {
     Route::post('/tickets/{id}/assign', [TicketController::class, 'assign']);
-    Route::post('/tickets/{id}/status', [TicketController::class, 'status']);
+    Route::post('/tickets/{id}/status', [TicketController::class, 'changeStatus']);
     Route::post('/tickets/{id}/comment', [TicketController::class, 'comment']);
 });
