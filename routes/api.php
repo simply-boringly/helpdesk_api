@@ -25,3 +25,8 @@ Route::middleware('auth:api')->group(function () {
    Route::get('/tickets', [TicketController::class, 'index']);
    Route::get('/tickets/{id}', [TicketController::class, 'show']);
 });
+
+Route::middleware('auth:api')->group(function () {
+    Route::post('/tickets/{id}/assign', [TicketController::class, 'assign']);
+    Route::post('/tickets/{id}/status', [TicketController::class, 'changeStatus']);
+});

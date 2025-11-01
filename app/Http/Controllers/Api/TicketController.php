@@ -5,12 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\TicketEvent;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 
 class TicketController extends Controller
 {
-    public function store(Request $request)
+    public function store(Request $request) : JsonResponse
     {
         $data = $request->validate([
             'title' => 'required|string',
@@ -41,7 +42,7 @@ class TicketController extends Controller
         return response()->json($ticket, 201);
     }
 
-    public function index(Request $request)
+    public function index(Request $request) : JsonResponse
     {
         $query = Ticket::query();
         if ($status = $request->query('status')) {
@@ -65,7 +66,7 @@ class TicketController extends Controller
         return response()->json($query->paginate(10));
     }
 
-    public function show($id)
+    public function show($id) : JsonResponse
     {
         $ticket = Ticket::findOrFail($id);
 
@@ -78,4 +79,57 @@ class TicketController extends Controller
 
         return response()->json($ticket);
     }
+
+    public function assign(Request $request, $id) : JsonResponse
+    {
+        $ticket = Ticket::findOrFail($id);
+        $this->authorizeRole(['admin', 'agent']);
+
+        $agentId = $request->input('agent_id', auth()->id());
+        $ticket->assigned_to = $agentId;
+        $ticket->save();
+
+        TicketEvent::create([
+            'ticket_id' => $ticket->id,
+            'author_id' => auth()->id(),
+            'type' => 'assigned',
+            'payload' => [
+                'assigned_agent_id' => $agentId,
+                'assigned_by' => auth()->id(),
+            ],
+        ]);
+        return response()->json($ticket);
+    }
+
+    public function changeStatus(Request $request, $id): JsonResponse
+    {
+        $ticket = Ticket::findOrFail($id);
+        $this->authorizeRole(['admin', 'agent']);
+
+        $data = $request->validate([
+            'status' => 'required|in:open,in_progress,resolved,closed'
+        ]);
+        $oldStatus = $ticket->status;
+        $ticket->status = $data['status'];
+        $ticket->save();
+
+
+        TicketEvent::create([
+            'ticket_id' => $ticket->id,
+            'author_id' => auth()->id(),
+            'type' => 'status_changed',
+            'payload' => [
+                'old_status' => $oldStatus,
+                'new_status' => $ticket->status,
+            ],
+        ]);
+        return response()->json($ticket);
+    }
+    private function authorizeRole(array $roles): void
+    {
+        if (!in_array(auth()->user()->role, $roles)) {
+            abort(403, 'Forbidden');
+        }
+    }
+
 }
