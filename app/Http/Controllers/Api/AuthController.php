@@ -24,7 +24,7 @@ class AuthController extends Controller
 
         $token = auth('api')->login($user);
 
-        return response()->json(['user' => $user, 'token' => $token]);
+        return response()->json(['user' => $user, 'token' => $token],201);
     }
 
     public function login()

@@ -9,10 +9,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
-
-class  TicketController extends Controller
+class TicketController extends Controller
 {
     public function __construct(private TicketService $ticketService){}
+
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -29,33 +29,35 @@ class  TicketController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Ticket::query();
+
         if ($status = $request->query('status')) {
             $query->where('status', $status);
         }
+
         if ($priority = $request->query('priority')) {
             $query->where('priority', $priority);
         }
 
         if ($assigned = $request->query('assigned')) {
-            if ($assigned == 'me') {
+            if ($assigned === 'me') {
                 $query->where('assigned_to', auth()->id());
-            } elseif ($assigned == 'unnassigned') {
-                $query->where('assigned_to', null);
+            } elseif ($assigned === 'unassigned') {
+                $query->whereNull('assigned_to');
             }
         }
 
         if (auth()->user()->role === 'user') {
             $query->where('user_id', auth()->id());
         }
-        $page = $request->query('page', 1);
-        $filtersHash = md5(json_encode($request->query(['status', 'priority', 'assigned'])));
-        $scope = auth()->user()->role === 'user' ? 'user:'.auth()->id() : 'all';
-        $cacheKey= "tickets:list:$scope:$filtersHash:$page";
-        $tickets = Cache::remember($cacheKey,60, function () use ($query) {
-            return $query->paginate(10);
-        });
-        return response()->json($tickets, 200);
+
+        // ❗ Верни простую пагинацию без кэша, чтобы всё заработало
+        $tickets = $query->paginate(10);
+
+        return response()->json($tickets);
     }
+
+
+
 
     public function show($id): JsonResponse
     {
@@ -125,7 +127,6 @@ class  TicketController extends Controller
         Cache::forget("ticket:{$ticket->id}");
         Cache::increment('tickets_version');
         return response()->json($ticket);
-
 
     }
 }
